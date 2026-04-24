@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPERATION IRONCLAD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-dark: #06080c;
+  --bg-panel: #0d1117;
+  --bg-card: #151b24;
+  --bg-hover: #1c2433;
+  --accent: #ff3b30;
+  --accent-glow: rgba(255,59,48,0.4);
+  --gold: #ffb800;
+  --gold-glow: rgba(255,184,0,0.3);
+  --green: #34c759;
+  --green-glow: rgba(52,199,89,0.3);
+  --blue: #0a84ff;
+  --text: #e5e5ea;
+  --text-dim: #8e8e93;
+  --text-muted: #48484a;
+  --border: rgba(255,255,255,0.08);
+  --font-display: 'Oswald', sans-serif;
+  --font-body: 'Rajdhani', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-dark); color: var(--text); font-family: var(--font-body); }
+body { display: flex; align-items: center; justify-content: center; }
+
+/* ── GAME CONTAINER ── */
+#game {
+  width: 100vw; height: 100vh; position: relative; overflow: hidden;
+  background: var(--bg-dark);
+}
+
+/* ── GLOBAL OVERLAYS ── */
+#particle-canvas {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 1000;
+}
+#vignette {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+  pointer-events: none; z-index: 999;
+}
+.scanlines {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events: none; z-index: 998; opacity: 0.5;
+}
+#cinema-top, #cinema-bottom {
+  position: fixed; left: 0; width: 100%; height: 0; background: #000; z-index: 1100;
+  transition: height 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+#cinema-top { top: 0; }
+#cinema-bottom { bottom: 0; }
+.cinema-active #cinema-top, .cinema-active #cinema-bottom { height: 60px; }
+
+#screen-flash {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #fff; opacity: 0; pointer-events: none; z-index: 1050;
+  transition: opacity 0.05s;
+}
+
+#fade-overlay {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #000; opacity: 1; pointer-events: none; z-index: 1200;
+  transition: opacity 0.6s ease;
+}
+
+/* ── SCREENS ── */
+.screen {
+  display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  flex-direction: column;
+}
+.screen.active { display: flex; }
+
+/* ── LOADING SCREEN ── */
+#loading-screen {
+  background: #000; align-items: center; justify-content: center; z-index: 2000;
+}
+.boot-log {
+  font-family: var(--font-mono); font-size: 12px; color: var(--green);
+  max-width: 600px; width: 90%; line-height: 1.8; opacity: 0.9;
+}
+.boot-log .line { opacity: 0; animation: fadeInLine 0.3s forwards; }
+@keyframes fadeInLine { to { opacity: 1; } }
+.load-bar-container {
+  width: 300px; height: 3px; background: rgba(52,199,89,0.2);
+  margin-top: 30px; border-radius: 2px; overflow: hidden;
+}
+.load-bar-fill {
+  width: 0%; height: 100%; background: var(--green);
+  transition: width 0.3s ease;
+}
+.load-percent {
+  font-family: var(--font-mono); font-size: 11px; color: var(--green);
+  margin-top: 8px; opacity: 0.7;
+}
+
+/* ── TITLE SCREEN ── */
+#title-screen {
+  background: linear-gradient(180deg, #0a0c12 0%, #12151f 50%, #0a0c12 100%);
+  align-items: center; justify-content: center; text-align: center;
+}
+.title-bg-glow {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(255,59,48,0.08) 0%, transparent 70%);
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+@keyframes pulseGlow { 0%,100% { opacity: 0.5; transform: translate(-50%,-50%) scale(1); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.1); } }
+
+.title-content { position: relative; z-index: 10; }
+.title-studio {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 6px;
+  color: var(--accent); text-transform: uppercase; margin-bottom: 12px;
+  opacity: 0; animation: slideUp 0.8s 0.5s forwards;
+}
+.title-main {
+  font-family: var(--font-display); font-size: clamp(48px, 8vw, 96px);
+  font-weight: 700; letter-spacing: 4px; line-height: 1;
+  color: #fff; text-transform: uppercase;
+  text-shadow: 0 0 40px rgba(255,59,48,0.3), 0 0 80px rgba(255,59,48,0.1);
+  opacity: 0; animation: titleReveal 1.2s 0.8s forwards;
+}
+.title-sub {
+  font-family: var(--font-display); font-size: clamp(14px, 2.5vw, 22px);
+  font-weight: 400; letter-spacing: 8px; color: var(--text-dim);
+  text-transform: uppercase; margin-top: 8px;
+  opacity: 0; animation: slideUp 0.8s 1.2s forwards;
+}
+.title-divider {
+  width: 80px; height: 2px; background: var(--accent); margin: 24px auto;
+  opacity: 0; animation: expandIn 0.6s 1.6s forwards;
+}
+.title-prompt {
+  font-family: var(--font-mono); font-size: 13px; color: var(--text-dim);
+  letter-spacing: 3px; text-transform: uppercase;
+  opacity: 0; animation: slideUp 0.8s 2s forwards;
+}
+.title-prompt span { animation: blink 1.2s infinite; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes titleReveal { from { opacity: 0; transform: scale(0.9); letter-spacing: 20px; } to { opacity: 1; transform: scale(1); letter-spacing: 4px; } }
+@keyframes expandIn { from { opacity: 0; width: 0; } to { opacity: 1; width: 80px; } }
+
+.title-footer {
+  position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+  letter-spacing: 2px; text-transform: uppercase; z-index: 10;
+}
+
+/* ── CUTSCENE ── */
+#cutscene-screen {
+  background: #000; align-items: center; justify-content: center;
+}
+.cutscene-bg {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-size: cover; background-position: center;
+  opacity: 0.15; filter: blur(2px);
+}
+.cutscene-content {
+  position: relative; z-index: 10; max-width: 700px; width: 90%;
+  text-align: center; padding: 60px 0;
+}
+.cutscene-location {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 4px;
+  color: var(--accent); text-transform: uppercase; margin-bottom: 20px;
+}
+.cutscene-text {
+  font-family: var(--font-body); font-size: 18px; font-weight: 400;
+  color: var(--text); line-height: 1.9; letter-spacing: 0.5px;
+}
+.cutscene-text .cursor {
+  display: inline-block; width: 2px; height: 18px; background: var(--accent);
+  margin-left: 2px; vertical-align: text-bottom;
+  animation: blink 0.8s infinite;
+}
+.cutscene-skip {
+  position: absolute; bottom: 30px; right: 30px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+  letter-spacing: 2px; z-index: 10;
+}
+
+/* ── HUD ── */
+#hud {
+  position: absolute; top: 0; left: 0; width: 100%; z-index: 100;
+  display: none; padding: 12px 20px;
+  background: linear-gradient(180deg, rgba(6,8,12,0.95) 0%, rgba(6,8,12,0.7) 80%, transparent 100%);
+}
+#hud.visible { display: flex; align-items: center; gap: 16px; }
+.hud-logo {
+  font-family: var(--font-display); font-size: 14px; font-weight: 600;
+  color: var(--accent); letter-spacing: 2px; text-transform: uppercase;
+}
+.hud-sep { width: 1px; height: 20px; background: var(--border); }
+.hud-stat {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-dim);
+}
+.hud-stat .label { text-transform: uppercase; letter-spacing: 1px; }
+.hud-stat .val { color: var(--text); font-weight: 500; }
+.hud-bar {
+  width: 80px; height: 4px; background: rgba(255,255,255,0.1);
+  border-radius: 2px; overflow: hidden;
+}
+.hud-bar-fill {
+  height: 100%; border-radius: 2px; transition: width 0.4s ease;
+}
+.hud-right { margin-left: auto; display: flex; gap: 8px; }
+
+/* ── MAP SCREEN ── */
+#map-screen {
+  background: linear-gradient(135deg, #080b10 0%, #0d1218 50%, #080b10 100%);
+}
+.map-header {
+  padding: 60px 30px 20px;
+  text-align: center; position: relative; z-index: 10;
+}
+.map-header h1 {
+  font-family: var(--font-display); font-size: 28px; font-weight: 600;
+  letter-spacing: 4px; text-transform: uppercase; color: #fff;
+}
+.map-header p {
+  font-family: var(--font-mono); font-size: 12px; color: var(--text-dim);
+  letter-spacing: 2px; margin-top: 6px; text-transform: uppercase;
+}
+#campaign-map {
+  flex: 1; position: relative; margin: 0 20px 20px; border-radius: 8px;
+  overflow: hidden; border: 1px solid var(--border);
+  background: linear-gradient(160deg, #0b1a14 0%, #071210 40%, #050e0b 70%, #030a08 100%);
+}
+#map-canvas {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+}
+.map-grid {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.map-fog {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at 30% 70%, transparent 20%, rgba(0,0,0,0.4) 60%);
+  pointer-events: none;
+}
+.mission-node {
+  position: absolute; cursor: pointer; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  z-index: 10; transition: transform 0.2s;
+}
+.mission-node:hover { transform: translate(-50%, -50%) scale(1.08); }
+.m-ring {
+  width: 44px; height: 44px; border-radius: 50%; position: relative;
+  display: flex; align-items: center; justify-content: center;
+}
+.m-ring::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1.5px solid transparent; transition: border-color 0.3s;
+}
+.mission-node.available .m-ring::before { border-color: var(--accent); animation: rotateBorder 3s linear infinite; }
+.mission-node.available .m-ring { background: var(--accent); box-shadow: 0 0 20px var(--accent-glow), 0 0 40px rgba(255,59,48,0.15); }
+.mission-node.completed .m-ring { background: var(--green); box-shadow: 0 0 15px var(--green-glow); }
+.mission-node.locked .m-ring { background: rgba(255,255,255,0.1); cursor: default; }
+.mission-node.locked { cursor: default; opacity: 0.4; }
+.mission-node.locked:hover { transform: translate(-50%, -50%); }
+@keyframes rotateBorder { to { transform: rotate(360deg); } }
+.m-icon {
+  font-family: var(--font-display); font-size: 16px; font-weight: 700;
+  color: #fff; position: relative; z-index: 2;
+}
+.m-label {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 400;
+  color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase;
+  white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+.mission-line {
+  position: absolute; height: 2px; transform-origin: left center;
+  background: linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05));
+  z-index: 5;
+}
+.mission-line.active-line {
+  background: linear-gradient(90deg, rgba(52,199,89,0.5), rgba(52,199,89,0.1));
+  box-shadow: 0 0 8px rgba(52,199,89,0.2);
+}
+
+/* ── BRIEFING SCREEN ── */
+#briefing-screen {
+  background: linear-gradient(180deg, #0a0c12 0%, #0d1117 100%);
+  padding: 60px 0 0;
+}
+.briefing-container {
+  max-width: 700px; width: 90%; margin: 0 auto; flex: 1;
+  display: flex; flex-direction: column; gap: 16px; overflow-y: auto;
+  padding-bottom: 100px;
+}
+.brief-top {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.brief-badge {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+  color: var(--accent); text-transform: uppercase;
+  padding: 4px 12px; border: 1px solid var(--accent);
+  background: rgba(255,59,48,0.08);
+}
+.brief-classified {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px;
+  color: var(--gold); text-transform: uppercase;
+  padding: 4px 10px; border: 1px solid rgba(255,184,0,0.3);
+  background: rgba(255,184,0,0.06);
+  animation: blink 2s infinite;
+}
+.brief-title {
+  font-family: var(--font-display); font-size: 32px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase; color: #fff;
+}
+.brief-desc {
+  font-family: var(--font-body); font-size: 15px; color: var(--text-dim);
+  line-height: 1.8; border-left: 2px solid var(--accent);
+  padding-left: 16px;
+}
+.brief-section-title {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 3px;
+  color: var(--text-muted); text-transform: uppercase; margin-top: 8px;
+}
+.objectives-list { display: flex; flex-direction: column; gap: 6px; }
+.obj-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  background: var(--bg-card); border-radius: 4px;
+  border-left: 3px solid var(--gold);
+  font-size: 13px; color: var(--text);
+}
+.obj-marker {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1.5px solid var(--gold); display: flex;
+  align-items: center; justify-content: center;
+  font-size: 9px; color: var(--gold); flex-shrink: 0;
+}
+.squad-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+}
+.unit-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 6px; padding: 14px; text-align: center;
+  position: relative; overflow: hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.unit-card:hover {
+  border-color: rgba(255,255,255,0.15);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+.unit-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+}
+.unit-avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(52,199,89,0.15); border: 1.5px solid rgba(52,199,89,0.3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; margin: 0 auto 8px;
+}
+.unit-name {
+  font-family: var(--font-display); font-size: 14px; font-weight: 600;
+  color: #fff; letter-spacing: 1px; text-transform: uppercase;
+}
+.unit-role {
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-dim);
+  letter-spacing: 2px; text-transform: uppercase; margin-top: 2px;
+}
+.unit-stats {
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+  margin-top: 6px;
+}
+.brief-actions {
+  position: fixed; bottom: 0; left: 0; width: 100%;
+  padding: 16px 0; text-align: center; z-index: 50;
+  background: linear-gradient(0deg, var(--bg-dark) 60%, transparent 100%);
+}
+
+/* ── BUTTONS ── */
+.btn {
+  font-family: var(--font-display); font-size: 14px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase; cursor: pointer;
+  border: none; padding: 12px 32px; border-radius: 4px;
+  transition: all 0.2s; position: relative; overflow: hidden;
+}
+.btn::after {
+  content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  transition: left 0.5s;
+}
+.btn:hover::after { left: 100%; }
+.btn-primary {
+  background: var(--accent); color: #fff;
+  box-shadow: 0 0 20px var(--accent-glow), 0 2px 10px rgba(0,0,0,0.3);
+}
+.btn-primary:hover {
+  background: #e6342a; box-shadow: 0 0 30px var(--accent-glow);
+  transform: translateY(-1px);
+}
+.btn-secondary {
+  background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--bg-hover); }
+.btn-sm { font-size: 11px; padding: 8px 16px; letter-spacing: 1px; }
+
+/* ── COMBAT SCREEN ── */
+#combat-screen { background: var(--bg-dark); }
+.combat-header {
+  padding: 60px 16px 8px; display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, rgba(6,8,12,0.95), transparent);
+}
+.combat-mission-name {
+  font-family: var(--font-display); font-size: 16px; font-weight: 600;
+  color: #fff; letter-spacing: 2px; text-transform: uppercase;
+}
+.turn-badge {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px;
+  padding: 3px 10px; border-radius: 3px; text-transform: uppercase;
+}
+.turn-badge.player-turn { background: rgba(52,199,89,0.15); color: var(--green); border: 1px solid rgba(52,199,89,0.3); }
+.turn-badge.enemy-turn { background: rgba(255,59,48,0.15); color: var(--accent); border: 1px solid rgba(255,59,48,0.3); }
+
+#combat-field {
+  flex: 1; position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #0a1210 0%, #0d1a16 30%, #101814 60%, #0a120e 100%);
+  min-height: 300px;
+}
+#combat-canvas {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 50;
+}
+.battlefield-grid {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: 50px 50px;
+  opacity: 0.5;
+}
+.field-zone {
+  position: absolute; font-family: var(--font-mono); font-size: 9px;
+  letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.15);
+}
+.field-zone.enemy-zone { top: 10px; left: 16px; }
+.field-zone.player-zone { bottom: 10px; right: 16px; }
+
+.combatant {
+  position: absolute; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; gap: 4px; transition: transform 0.3s, filter 0.3s;
+  z-index: 20;
+}
+.combatant:hover { transform: scale(1.05); z-index: 25; }
+.c-body {
+  width: 36px; height: 36px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center; position: relative;
+  transition: box-shadow 0.3s;
+}
+.player-unit .c-body {
+  background: linear-gradient(135deg, #1a3a2a, #0d2218);
+  border: 2px solid rgba(52,199,89,0.6);
+  box-shadow: 0 0 10px rgba(52,199,89,0.2);
+}
+.enemy-unit .c-body {
+  background: linear-gradient(135deg, #3a1a1a, #221010);
+  border: 2px solid rgba(255,59,48,0.6);
+  box-shadow: 0 0 10px rgba(255,59,48,0.2);
+}
+.c-sprite { font-size: 18px; line-height: 1; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5)); }
+.enemy-unit .c-sprite { transform: scaleX(-1); }
+.c-name {
+  font-family: var(--font-mono); font-size: 8px; letter-spacing: 1px;
+  color: rgba(255,255,255,0.6); text-transform: uppercase;
+  white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+.c-hpbar {
+  width: 40px; height: 3px; background: rgba(0,0,0,0.5);
+  border-radius: 2px; overflow: hidden;
+}
+.c-hpfill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+.combatant.selected .c-body {
+  box-shadow: 0 0 20px rgba(52,199,89,0.5), 0 0 40px rgba(52,199,89,0.2);
+  animation: selectedPulse 1.5s infinite;
+}
+@keyframes selectedPulse {
+  0%,100% { box-shadow: 0 0 20px rgba(52,199,89,0.5); }
+  50% { box-shadow: 0 0 30px rgba(52,199,89,0.7), 0 0 50px rgba(52,199,89,0.3); }
+}
+.combatant.dead { opacity: 0.2; pointer-events: none; filter: grayscale(1); }
+.combatant.hit-flash { animation: hitflash 0.35s; }
+@keyframes hitflash { 0%,100% { filter: brightness(1); } 50% { filter: brightness(3); } }
+
+.dmg-popup {
+  position: absolute; font-family: var(--font-display); font-size: 18px;
+  font-weight: 700; pointer-events: none; z-index: 100;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  animation: dmgFloat 1s forwards;
+}
+@keyframes dmgFloat {
+  0% { transform: translateY(0) scale(1.3); opacity: 1; }
+  100% { transform: translateY(-40px) scale(0.8); opacity: 0; }
+}
+
+.heal-popup {
+  position: absolute; font-family: var(--font-display); font-size: 18px;
+  font-weight: 700; color: var(--green) !important; pointer-events: none; z-index: 100;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  animation: healFloat 1s forwards;
+}
+@keyframes healFloat {
+  0% { transform: translateY(0) scale(1.3); opacity: 1; }
+  100% { transform: translateY(-40px) scale(0.8); opacity: 0; }
+}
+
+/* Combat Log */
+#combat-log {
+  height: 56px; overflow-y: auto; padding: 6px 16px;
+  background: rgba(0,0,0,0.4); font-family: var(--font-mono); font-size: 11px;
+  color: var(--text-dim); line-height: 1.7;
+  border-top: 1px solid var(--border);
+}
+.log-entry { padding: 1px 0; }
+.log-entry.player-action { color: var(--green); }
+.log-entry.enemy-action { color: var(--accent); }
+.log-entry.system { color: var(--gold); font-weight: 500; }
+
+/* Action Panel */
+.action-panel {
+  padding: 12px 16px; background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.ap-info {
+  font-family: var(--font-body); font-size: 13px; color: var(--text-dim);
+  flex: 1; min-width: 140px;
+}
+.ap-info strong { color: #fff; font-weight: 600; }
+.action-btn {
+  font-family: var(--font-display); font-size: 12px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase; padding: 8px 16px;
+  border-radius: 4px; cursor: pointer; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text);
+  transition: all 0.15s; white-space: nowrap;
+}
+.action-btn:hover:not(:disabled) {
+  background: var(--bg-hover); border-color: rgba(255,255,255,0.2);
+}
+.action-btn:disabled { opacity: 0.3; cursor: default; }
+.action-btn.atk { border-color: rgba(255,59,48,0.4); color: var(--accent); }
+.action-btn.atk:hover:not(:disabled) { background: rgba(255,59,48,0.1); box-shadow: 0 0 10px rgba(255,59,48,0.2); }
+.action-btn.heal { border-color: rgba(52,199,89,0.4); color: var(--green); }
+.action-btn.heal:hover:not(:disabled) { background: rgba(52,199,89,0.1); box-shadow: 0 0 10px rgba(52,199,89,0.2); }
+.action-btn.end-turn { border-color: rgba(255,184,0,0.4); color: var(--gold); }
+.action-btn.end-turn:hover:not(:disabled) { background: rgba(255,184,0,0.1); }
+
+/* ── RESULT SCREEN ── */
+#result-screen {
+  background: linear-gradient(180deg, #0a0c12 0%, #0d1117 100%);
+  align-items: center; justify-content: center; text-align: center;
+}
+.result-container { position: relative; z-index: 10; }
+.result-icon {
+  font-size: 56px; margin-bottom: 16px;
+  animation: resultPop 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+@keyframes resultPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.result-title {
+  font-family: var(--font-display); font-size: 42px; font-weight: 700;
+  letter-spacing: 4px; text-transform: uppercase; color: #fff;
+}
+.result-title.victory { color: var(--gold); text-shadow: 0 0 40px var(--gold-glow); }
+.result-title.defeat { color: var(--accent); text-shadow: 0 0 40px var(--accent-glow); }
+.result-sub {
+  font-family: var(--font-body); font-size: 15px; color: var(--text-dim);
+  max-width: 400px; margin: 12px auto 24px; line-height: 1.7;
+}
+.reward-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 24px; }
+.reward-pill {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: 1px;
+  padding: 6px 16px; border-radius: 4px; text-transform: uppercase;
+}
+.reward-pill.medals { background: rgba(255,184,0,0.12); color: var(--gold); border: 1px solid rgba(255,184,0,0.3); }
+.reward-pill.progress { background: rgba(10,132,255,0.12); color: var(--blue); border: 1px solid rgba(10,132,255,0.3); }
+
+/* ── CAMPAIGN COMPLETE ── */
+#complete-screen {
+  background: linear-gradient(180deg, #0a0c12 0%, #0d1117 100%);
+  align-items: center; justify-content: center; text-align: center;
+}
+.complete-title {
+  font-family: var(--font-display); font-size: 48px; font-weight: 700;
+  letter-spacing: 4px; text-transform: uppercase;
+  background: linear-gradient(135deg, var(--gold), #ff6b00);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.complete-sub {
+  font-family: var(--font-body); font-size: 16px; color: var(--text-dim);
+  max-width: 500px; margin: 12px auto 30px; line-height: 1.8;
+}
+.final-stats {
+  display: flex; gap: 30px; justify-content: center; margin-bottom: 30px;
+}
+.stat-box { text-align: center; }
+.stat-val {
+  font-family: var(--font-display); font-size: 36px; font-weight: 700;
+  color: var(--gold);
+}
+.stat-label {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px;
+  color: var(--text-dim); text-transform: uppercase; margin-top: 4px;
+}
+
+/* ── SHAKE ── */
+.screen-shake { animation: shake 0.3s; }
+@keyframes shake {
+  0%,100% { transform: translate(0); }
+  10% { transform: translate(-4px, 2px); }
+  20% { transform: translate(4px, -2px); }
+  30% { transform: translate(-3px, 4px); }
+  40% { transform: translate(3px, -3px); }
+  50% { transform: translate(-2px, 3px); }
+  60% { transform: translate(2px, -2px); }
+  70% { transform: translate(-1px, 1px); }
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 600px) {
+  .squad-grid { grid-template-columns: 1fr 1fr; }
+  .title-main { font-size: 36px; }
+  .brief-title { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <!-- Global Overlays -->
+  <canvas id="particle-canvas"></canvas>
+  <div id="vignette"></div>
+  <div class="scanlines"></div>
+  <div id="cinema-top"></div>
+  <div id="cinema-bottom"></div>
+  <div id="screen-flash"></div>
+  <div id="fade-overlay"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <span class="hud-logo">Ironclad</span>
+    <div class="hud-sep"></div>
+    <div class="hud-stat">
+      <span class="label">HP</span>
+      <div class="hud-bar"><div class="hud-bar-fill" id="hud-hp" style="width:100%;background:var(--green)"></div></div>
+      <span class="val" id="hud-hp-val">100</span>
+    </div>
+    <div class="hud-stat"><span class="label">Medals</span><span class="val" id="hud-medals">0</span></div>
+    <div class="hud-stat"><span class="label">Progress</span><span class="val" id="hud-progress">0 / 5</span></div>
+    <div class="hud-right">
+      <button class="btn btn-secondary btn-sm" id="hud-map-btn" onclick="showMap()">Campaign Map</button>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="screen active" id="loading-screen">
+    <div class="boot-log" id="boot-log"></div>
+    <div class="load-bar-container"><div class="load-bar-fill" id="load-bar"></div></div>
+    <div class="load-percent" id="load-percent">0%</div>
+  </div>
+
+  <!-- TITLE -->
+  <div class="screen" id="title-screen">
+    <div class="title-bg-glow"></div>
+    <div class="title-content">
+      <div class="title-studio">Iron Wolf Studios Presents</div>
+      <div class="title-main">Operation<br>Ironclad</div>
+      <div class="title-sub">A War Campaign</div>
+      <div class="title-divider"></div>
+      <div class="title-prompt">Click to begin<span> _</span></div>
+    </div>
+    <div class="title-footer">© 2026 Iron Wolf Studios — All Rights Reserved</div>
+  </div>
+
+  <!-- CUTSCENE -->
+  <div class="screen" id="cutscene-screen">
+    <div class="cutscene-bg" id="cutscene-bg"></div>
+    <div class="cutscene-content">
+      <div class="cutscene-location" id="cutscene-location"></div>
+      <div class="cutscene-text" id="cutscene-text"></div>
+    </div>
+    <div class="cutscene-skip">[SPACE] Skip</div>
+  </div>
+
+  <!-- CAMPAIGN MAP -->
+  <div class="screen" id="map-screen">
+    <div class="map-header">
+      <h1>Campaign Map</h1>
+      <p>Select a mission to receive your briefing</p>
+    </div>
+    <div id="campaign-map">
+      <canvas id="map-canvas"></canvas>
+      <div class="map-grid"></div>
+      <div class="map-fog"></div>
+    </div>
+  </div>
+
+  <!-- BRIEFING -->
+  <div class="screen" id="briefing-screen">
+    <div class="briefing-container">
+      <div class="brief-top">
+        <div class="brief-badge" id="brief-badge">MISSION 1</div>
+        <div class="brief-classified">⬤ TOP SECRET</div>
+      </div>
+      <div class="brief-title" id="brief-title">Mission Title</div>
+      <div class="brief-desc" id="brief-desc">Description here.</div>
+      <div class="brief-section-title">Mission Objectives</div>
+      <div class="objectives-list" id="brief-objectives"></div>
+      <div class="brief-section-title" style="margin-top:12px">Deployed Squad</div>
+      <div class="squad-grid" id="squad-display"></div>
+    </div>
+    <div class="brief-actions">
+      <button class="btn btn-secondary btn-sm" onclick="showMap()" style="margin-right:8px">← Back</button>
+      <button class="btn btn-primary" onclick="startMissionCutscene()">Deploy Squad</button>
+    </div>
+  </div>
+
+  <!-- COMBAT -->
+  <div class="screen" id="combat-screen">
+    <div class="combat-header">
+      <span class="combat-mission-name" id="combat-mission-name">Mission</span>
+      <span class="turn-badge player-turn" id="turn-badge">Your Turn</span>
+    </div>
+    <div id="combat-field">
+      <div class="battlefield-grid"></div>
+      <span class="field-zone enemy-zone">Hostile Territory</span>
+      <span class="field-zone player-zone">Friendly Territory</span>
+      <canvas id="combat-canvas"></canvas>
+    </div>
+    <div id="combat-log"></div>
+    <div class="action-panel">
+      <div class="ap-info" id="ap-info"><strong>Select a unit</strong> to issue orders</div>
+      <button class="action-btn atk" id="btn-atk" disabled onclick="doAttack()">⚔ Attack</button>
+      <button class="action-btn" id="btn-move" disabled onclick="doMove()">↻ Move</button>
+      <button class="action-btn heal" id="btn-heal" disabled onclick="doHeal()">+ Heal</button>
+      <button class="action-btn end-turn" id="btn-endturn" onclick="endPlayerTurn()">▶ End Turn</button>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="result-screen">
+    <div class="result-container">
+      <div class="result-icon" id="result-icon">🏆</div>
+      <div class="result-title" id="result-title">Victory</div>
+      <div class="result-sub" id="result-sub">Mission complete.</div>
+      <div class="reward-row" id="reward-row"></div>
+      <button class="btn btn-primary" onclick="afterResult()">Continue</button>
+    </div>
+  </div>
+
+  <!-- CAMPAIGN COMPLETE -->
+  <div class="screen" id="complete-screen">
+    <div class="result-container">
+      <div class="result-icon" style="font-size:64px">⭐</div>
+      <div class="complete-title">Campaign Complete</div>
+      <div class="complete-sub">
+        Against all odds, you led Iron Wolf through five decisive engagements
+        and toppled General Voss's regime. Peace has been restored to the region.
+      </div>
+      <div class="final-stats" id="final-stats"></div>
+      <button class="btn btn-primary" onclick="restartGame()">New Campaign</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   OPERATION IRONCLAD — GAME ENGINE
+   ═══════════════════════════════════════════ */
+
+// ── AUDIO SYSTEM (Web Audio API) ──
+let audioCtx = null;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playSound(type) {
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    switch(type) {
+      case 'click': {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = 800;
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now); o.stop(now + 0.08);
+        break;
+      }
+      case 'gunshot': {
+        const bufferSize = audioCtx.sampleRate * 0.15;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.1));
+        const src = audioCtx.createBufferSource();
+        const g = audioCtx.createGain();
+        const filt = audioCtx.createBiquadFilter();
+        src.buffer = buffer;
+        filt.type = 'bandpass'; filt.frequency.value = 1000; filt.Q.value = 0.5;
+        g.gain.setValueAtTime(0.25, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+        src.start(now);
+        break;
+      }
+      case 'explosion': {
+        const bufferSize = audioCtx.sampleRate * 0.5;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.15));
+        const src = audioCtx.createBufferSource();
+        const g = audioCtx.createGain();
+        const filt = audioCtx.createBiquadFilter();
+        src.buffer = buffer;
+        filt.type = 'lowpass'; filt.frequency.value = 400;
+        g.gain.setValueAtTime(0.3, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+        src.start(now);
+        break;
+      }
+      case 'heal': {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(400, now);
+        o.frequency.linearRampToValueAtTime(800, now + 0.3);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now); o.stop(now + 0.4);
+        break;
+      }
+      case 'victory': {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sine'; o.frequency.value = freq;
+          const t = now + i * 0.15;
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(0.1, t + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + 0.6);
+        });
+        break;
+      }
+      case 'defeat': {
+        [400, 350, 300, 200].forEach((freq, i) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = 'sawtooth'; o.frequency.value = freq;
+          const t = now + i * 0.2;
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(0.06, t + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + 0.5);
+        });
+        break;
+      }
+      case 'deploy': {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'square'; o.frequency.value = 200;
+        o.frequency.linearRampToValueAtTime(600, now + 0.2);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now); o.stop(now + 0.3);
+        break;
+      }
+    }
+  } catch(e) {}
+}
+
+// ── PARTICLE SYSTEM ──
+const particleCanvas = document.getElementById('particle-canvas');
+const pCtx = particleCanvas.getContext('2d');
+let particles = [];
+let particleMode = 'rain';
+
+function resizeParticleCanvas() {
+  particleCanvas.width = window.innerWidth;
+  particleCanvas.height = window.innerHeight;
+}
+resizeParticleCanvas();
+window.addEventListener('resize', resizeParticleCanvas);
+
+class Particle {
+  constructor(x, y, type, opts = {}) {
+    this.x = x; this.y = y; this.type = type;
+    this.life = opts.life || 1;
+    this.maxLife = this.life;
+    this.vx = opts.vx || 0;
+    this.vy = opts.vy || 0;
+    this.size = opts.size || 2;
+    this.color = opts.color || '#fff';
+    this.alpha = opts.alpha || 1;
+    this.gravity = opts.gravity || 0;
+    this.friction = opts.friction || 1;
+  }
+  update(dt) {
+    this.life -= dt;
+    this.vy += this.gravity * dt;
+    this.vx *= this.friction;
+    this.vy *= this.friction;
+    this.x += this.vx * dt * 60;
+    this.y += this.vy * dt * 60;
+    this.alpha = Math.max(0, this.life / this.maxLife);
+    return this.life > 0;
+  }
+  draw(ctx) {
+    ctx.globalAlpha = this.alpha;
+    if (this.type === 'rain') {
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.x + this.vx * 0.3, this.y + this.vy * 0.3);
+      ctx.stroke();
+    } else if (this.type === 'ember') {
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size * this.alpha, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.type === 'spark') {
+      ctx.fillStyle = this.color;
+      ctx.fillRect(this.x, this.y, this.size, this.size);
+    } else if (this.type === 'smoke') {
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size * (1.5 - this.alpha * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function spawnRain() {
+  if (particleMode !== 'rain' && particleMode !== 'title') return;
+  for (let i = 0; i < 3; i++) {
+    particles.push(new Particle(
+      Math.random() * particleCanvas.width,
+      -10,
+      'rain',
+      { vx: -1, vy: 8 + Math.random() * 4, life: 2, color: 'rgba(150,180,220,0.3)' }
+    ));
+  }
+}
+
+function spawnEmbers() {
+  if (particleMode !== 'combat' && particleMode !== 'result') return;
+  if (Math.random() < 0.3) {
+    particles.push(new Particle(
+      Math.random() * particleCanvas.width,
+      particleCanvas.height + 5,
+      'ember',
+      { vx: (Math.random() - 0.5) * 0.5, vy: -(1 + Math.random() * 2), life: 3 + Math.random() * 3, size: 1.5 + Math.random() * 1.5, color: `hsl(${20 + Math.random() * 20}, 100%, ${50 + Math.random() * 20}%)` }
+    ));
+  }
+}
+
+function spawnExplosion(x, y, count = 20) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 6;
+    particles.push(new Particle(x, y, 'spark', {
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.3 + Math.random() * 0.5,
+      size: 1 + Math.random() * 2,
+      color: `hsl(${Math.random() * 40}, 100%, ${50 + Math.random() * 30}%)`,
+      gravity: 4,
+      friction: 0.97,
+    }));
+  }
+  for (let i = 0; i < 6; i++) {
+    particles.push(new Particle(x + (Math.random()-0.5)*20, y + (Math.random()-0.5)*20, 'smoke', {
+      vx: (Math.random()-0.5)*0.5,
+      vy: -(0.5 + Math.random()),
+      life: 0.8 + Math.random() * 0.6,
+      size: 4 + Math.random() * 6,
+      color: 'rgba(100,100,100,0.3)',
+      friction: 0.99,
+    }));
+  }
+}
+
+let lastTime = performance.now();
+function particleLoop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  pCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+  spawnRain();
+  spawnEmbers();
+  particles = particles.filter(p => {
+    const alive = p.update(dt);
+    if (alive) p.draw(pCtx);
+    return alive;
+  });
+  requestAnimationFrame(particleLoop);
+}
+requestAnimationFrame(particleLoop);
+
+// ── COMBAT CANVAS (for attack lines & effects) ──
+const combatCanvas = document.getElementById('combat-canvas');
+const cCtx = combatCanvas.getContext('2d');
+let combatEffects = [];
+
+function resizeCombatCanvas() {
+  const field = document.getElementById('combat-field');
+  if (field) {
+    combatCanvas.width = field.clientWidth;
+    combatCanvas.height = field.clientHeight;
+  }
+}
+window.addEventListener('resize', resizeCombatCanvas);
+
+class AttackLine {
+  constructor(x1, y1, x2, y2, color) {
+    this.x1 = x1; this.y1 = y1; this.x2 = x2; this.y2 = y2;
+    this.color = color; this.life = 0.4; this.maxLife = 0.4;
+  }
+  update(dt) { this.life -= dt; return this.life > 0; }
+  draw(ctx) {
+    const a = this.life / this.maxLife;
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(this.x1, this.y1);
+    ctx.lineTo(this.x2, this.y2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+}
+
+function combatEffectLoop() {
+  if (combatCanvas.width === 0) resizeCombatCanvas();
+  cCtx.clearRect(0, 0, combatCanvas.width, combatCanvas.height);
+  const now = performance.now();
+  const dt = 0.016;
+  combatEffects = combatEffects.filter(e => {
+    const alive = e.update(dt);
+    if (alive) e.draw(cCtx);
+    return alive;
+  });
+  requestAnimationFrame(combatEffectLoop);
+}
+requestAnimationFrame(combatEffectLoop);
+
+// ── MAP CANVAS (animated terrain features) ──
+const mapCanvas = document.getElementById('map-canvas');
+const mCtx = mapCanvas.getContext('2d');
+let mapAnimFrame = 0;
+
+function resizeMapCanvas() {
+  const mapEl = document.getElementById('campaign-map');
+  if (mapEl) { mapCanvas.width = mapEl.clientWidth; mapCanvas.height = mapEl.clientHeight; }
+}
+window.addEventListener('resize', resizeMapCanvas);
+
+function drawMapTerrain() {
+  resizeMapCanvas();
+  const w = mapCanvas.width, h = mapCanvas.height;
+  if (w === 0 || h === 0) { requestAnimationFrame(drawMapTerrain); return; }
+  mCtx.clearRect(0, 0, w, h);
+  mapAnimFrame++;
+
+  // Mountain silhouettes
+  mCtx.fillStyle = 'rgba(0,30,20,0.5)';
+  mCtx.beginPath();
+  mCtx.moveTo(0, h * 0.6);
+  for (let x = 0; x <= w; x += 20) {
+    mCtx.lineTo(x, h * 0.6 - Math.sin(x * 0.01 + 1) * 30 - Math.sin(x * 0.025) * 15);
+  }
+  mCtx.lineTo(w, h); mCtx.lineTo(0, h); mCtx.closePath(); mCtx.fill();
+
+  mCtx.fillStyle = 'rgba(0,20,14,0.4)';
+  mCtx.beginPath();
+  mCtx.moveTo(0, h * 0.75);
+  for (let x = 0; x <= w; x += 15) {
+    mCtx.lineTo(x, h * 0.75 - Math.sin(x * 0.015 + 2.5) * 20 - Math.sin(x * 0.03) * 10);
+  }
+  mCtx.lineTo(w, h); mCtx.lineTo(0, h); mCtx.closePath(); mCtx.fill();
+
+  // Rivers
+  mCtx.strokeStyle = 'rgba(20,80,120,0.25)';
+  mCtx.lineWidth = 3;
+  mCtx.beginPath();
+  mCtx.moveTo(w * 0.3, 0);
+  for (let y = 0; y <= h; y += 5) {
+    mCtx.lineTo(w * 0.3 + Math.sin(y * 0.02 + mapAnimFrame * 0.01) * 15, y);
+  }
+  mCtx.stroke();
+
+  // Animated fog wisps
+  for (let i = 0; i < 4; i++) {
+    const fx = (mapAnimFrame * 0.3 + i * w * 0.25) % (w + 200) - 100;
+    const fy = h * (0.2 + i * 0.2) + Math.sin(mapAnimFrame * 0.02 + i) * 20;
+    const grad = mCtx.createRadialGradient(fx, fy, 0, fx, fy, 80);
+    grad.addColorStop(0, 'rgba(150,180,160,0.04)');
+    grad.addColorStop(1, 'transparent');
+    mCtx.fillStyle = grad;
+    mCtx.fillRect(fx - 80, fy - 80, 160, 160);
+  }
+
+  requestAnimationFrame(drawMapTerrain);
+}
+requestAnimationFrame(drawMapTerrain);
+
+// ── SCREEN EFFECTS ──
+function screenFlash(duration = 100) {
+  const el = document.getElementById('screen-flash');
+  el.style.opacity = '0.6';
+  setTimeout(() => el.style.opacity = '0', duration);
+}
+function screenShake() {
+  document.getElementById('game').classList.add('screen-shake');
+  setTimeout(() => document.getElementById('game').classList.remove('screen-shake'), 300);
+}
+function fadeIn(duration = 600) {
+  const el = document.getElementById('fade-overlay');
+  el.style.transition = `opacity ${duration}ms ease`;
+  el.style.opacity = '0';
+}
+function fadeOut(duration = 600) {
+  return new Promise(resolve => {
+    const el = document.getElementById('fade-overlay');
+    el.style.transition = `opacity ${duration}ms ease`;
+    el.style.opacity = '1';
+    setTimeout(resolve, duration);
+  });
+}
+function setCinema(active) {
+  document.getElementById('game').classList.toggle('cinema-active', active);
+}
+
+// ── GAME DATA ──
+const MISSIONS = [
+  {
+    id: 0, name: "Checkpoint Delta", badge: "MISSION 1", x: "18%", y: "78%",
+    desc: "Enemy forces have seized Checkpoint Delta at the southern pass. Neutralize the garrison and secure the route for our advance.",
+    objectives: ["Eliminate all enemy units", "Keep at least 1 squad member alive"],
+    reward: 20,
+    enemies: [
+      { id:"e1", name:"Guard", sprite:"🪖", hp:30, maxHp:30, atk:8, x:15, y:20 },
+      { id:"e2", name:"Rifleman", sprite:"🪖", hp:25, maxHp:25, atk:10, x:35, y:25 },
+    ],
+    cutscene: {
+      location: "Southern Pass — 0400 Hours",
+      text: "Our forward scouts have confirmed it. Checkpoint Delta has fallen. A small enemy garrison now controls the only viable route through the southern mountains. Command has authorized a strike team to take it back. You're leading the assault, Sergeant. Move fast, hit hard, and secure that pass before dawn."
+    }
+  },
+  {
+    id: 1, name: "River Crossing", badge: "MISSION 2", x: "36%", y: "58%",
+    desc: "Hostile artillery is covering the only river bridge. Destroy their positions and enable our armor to push north.",
+    objectives: ["Destroy the 3 artillery crews", "Minimize casualties"],
+    reward: 25,
+    enemies: [
+      { id:"e1", name:"Artillery", sprite:"💣", hp:40, maxHp:40, atk:14, x:12, y:18 },
+      { id:"e2", name:"Artillery", sprite:"💣", hp:40, maxHp:40, atk:14, x:32, y:28 },
+      { id:"e3", name:"Gunner", sprite:"🪖", hp:30, maxHp:30, atk:10, x:22, y:12 },
+    ],
+    cutscene: {
+      location: "Northern Riverbank — 0630 Hours",
+      text: "The bridge is the only crossing for fifty kilometers. Enemy artillery has it dialed in — nothing gets across alive. Our armor column is stacked up on the south bank, waiting. You need to silence those guns. Cross the river on foot, flank their positions, and clear a path. The entire northern offensive depends on this."
+    }
+  },
+  {
+    id: 2, name: "Urban Raid", badge: "MISSION 3", x: "55%", y: "70%",
+    desc: "Intel places a high-value target deep in the occupied city. Extract the commander before enemy reinforcements arrive.",
+    objectives: ["Neutralize the enemy commander", "Escape with the target"],
+    reward: 30,
+    enemies: [
+      { id:"e1", name:"Scout", sprite:"🪖", hp:22, maxHp:22, atk:9, x:18, y:22 },
+      { id:"e2", name:"Sniper", sprite:"🎯", hp:20, maxHp:20, atk:18, x:38, y:14 },
+      { id:"e3", name:"Commander", sprite:"🎖️", hp:55, maxHp:55, atk:12, x:25, y:10 },
+    ],
+    cutscene: {
+      location: "Occupied City — 2200 Hours",
+      text: "Intelligence has pinpointed their regional commander — codename Falcon — in the heart of the occupied city. He's the one coordinating enemy movements across the entire sector. Extraction window is narrow. Reinforcements are ninety minutes out. Get in, neutralize resistance, grab Falcon, and get out. This is a surgical operation, Sergeant. No room for error."
+    }
+  },
+  {
+    id: 3, name: "Stronghold", badge: "MISSION 4", x: "72%", y: "42%",
+    desc: "The enemy has dug in at fortified positions on the ridge. Breach the stronghold and plant our flag.",
+    objectives: ["Breach the outer wall", "Eliminate all defenders"],
+    reward: 35,
+    enemies: [
+      { id:"e1", name:"Sentry", sprite:"🪖", hp:35, maxHp:35, atk:11, x:12, y:20 },
+      { id:"e2", name:"Sentry", sprite:"🪖", hp:35, maxHp:35, atk:11, x:34, y:24 },
+      { id:"e3", name:"Heavy", sprite:"🛡️", hp:65, maxHp:65, atk:16, x:22, y:12 },
+      { id:"e4", name:"Medic", sprite:"🩺", hp:28, maxHp:28, atk:7, x:40, y:12 },
+    ],
+    cutscene: {
+      location: "Mountain Ridge — 1400 Hours",
+      text: "The ridgeline fortress. Built during the last war and recently reinforced with modern defenses. The enemy considers it impregnable. Heavy weapons emplacements, reinforced bunkers, overlapping fields of fire. They've got four-man patrols running the perimeter around the clock. Command says we need this position to control the valley below. Take your squad up the north face, breach the wall, and clear every last defender."
+    }
+  },
+  {
+    id: 4, name: "Final Offensive", badge: "MISSION 5", x: "85%", y: "18%",
+    desc: "General Voss commands from the capital. End this war. Take him down.",
+    objectives: ["Defeat General Voss", "Survive with squad intact"],
+    reward: 50,
+    enemies: [
+      { id:"e1", name:"Elite Guard", sprite:"🪖", hp:45, maxHp:45, atk:13, x:10, y:22 },
+      { id:"e2", name:"Elite Guard", sprite:"🪖", hp:45, maxHp:45, atk:13, x:38, y:22 },
+      { id:"e3", name:"General Voss", sprite:"⭐", hp:90, maxHp:90, atk:20, x:24, y:8 },
+    ],
+    cutscene: {
+      location: "Capital Outskirts — 0200 Hours",
+      text: "This is it. Five weeks of fighting, and it all comes down to this. General Voss is holed up in his command bunker on the north side of the capital. His elite guard are the best soldiers they have — fanatically loyal and heavily armed. But their supply lines are cut, their forward bases are in ruins, and their morale is crumbling. You've broken them at every turn, Sergeant. Now finish it. Take Voss alive or dead, and this war is over."
+    }
+  },
+];
+
+const PLAYER_UNITS = [
+  { id:"p1", name:"Sergeant", sprite:"🧑‍✈️", role:"Leader", hp:80, maxHp:80, atk:15, heal:0, x:12, y:62, moved:false, acted:false },
+  { id:"p2", name:"Medic", sprite:"💊", role:"Support", hp:55, maxHp:55, atk:8, heal:25, x:25, y:68, moved:false, acted:false },
+  { id:"p3", name:"Gunner", sprite:"🔫", role:"Firepower", hp:65, maxHp:65, atk:20, heal:0, x:38, y:62, moved:false, acted:false },
+];
+
+let state = {
+  completedMissions: new Set(),
+  medals: 0,
+  playerHp: 100,
+  activeMission: null,
+  playerUnits: [],
+  enemyUnits: [],
+  selectedUnit: null,
+  turn: "player",
+  gamePhase: "loading",
+};
+
+function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+function rng(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+// ── SCREEN MANAGEMENT ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── LOADING SEQUENCE ──
+const BOOT_LINES = [
+  "[BOOT] Iron Wolf Tactical System v4.2.1",
+  "[INIT] Loading combat subsystems...",
+  "[INIT] Particle engine initialized",
+  "[INIT] Audio system ready",
+  "[LOAD] Campaign data: Operation Ironclad",
+  "[LOAD] Terrain maps loaded (5 sectors)",
+  "[LOAD] Squad roster verified — 3 units operational",
+  "[LOAD] Enemy intelligence database synced",
+  "[SCAN] Threat assessment: CRITICAL",
+  "[AUTH] Commander authorization confirmed",
+  "[READY] All systems nominal. Awaiting deployment order.",
+];
+
+async function runBootSequence() {
+  const logEl = document.getElementById('boot-log');
+  const barEl = document.getElementById('load-bar');
+  const pctEl = document.getElementById('load-percent');
+
+  for (let i = 0; i < BOOT_LINES.length; i++) {
+    await new Promise(r => setTimeout(r, 180 + Math.random() * 120));
+    const line = document.createElement('div');
+    line.className = 'line';
+    line.style.animationDelay = '0s';
+    line.textContent = BOOT_LINES[i];
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+    const pct = Math.round(((i + 1) / BOOT_LINES.length) * 100);
+    barEl.style.width = pct + '%';
+    pctEl.textContent = pct + '%';
+  }
+
+  await new Promise(r => setTimeout(r, 500));
+  await fadeOut(400);
+  showScreen('title-screen');
+  particleMode = 'title';
+  fadeIn(800);
+}
+
+// ── TITLE SCREEN ──
+document.getElementById('title-screen').addEventListener('click', async () => {
+  initAudio();
+  playSound('click');
+  await fadeOut(500);
+  showIntro();
+});
+
+async function showIntro() {
+  showScreen('cutscene-screen');
+  setCinema(true);
+  particleMode = 'rain';
+  fadeIn(600);
+
+  document.getElementById('cutscene-location').textContent = "Command HQ — 72 Hours Ago";
+  await typewriterEffect(
+    document.getElementById('cutscene-text'),
+    "War has come to the eastern territories. A rogue military faction under General Voss has seized control of five critical positions spanning the southern pass to the capital. Allied forces are stretched thin. Conventional tactics have failed.\n\nCommand has authorized a single elite squad — callsign Iron Wolf — to conduct a series of surgical strikes behind enemy lines. Five missions. Five chances to turn the tide.\n\nYou are Iron Wolf's commanding officer. The fate of the campaign rests on your shoulders, Sergeant."
+  );
+
+  await waitForInput();
+  setCinema(false);
+  await fadeOut(400);
+  showMap();
+  document.getElementById('hud').classList.add('visible');
+  fadeIn(400);
+}
+
+function typewriterEffect(el, text, speed = 25) {
+  return new Promise(resolve => {
+    el.innerHTML = '';
+    let i = 0;
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+    el.appendChild(cursor);
+    function type() {
+      if (i < text.length) {
+        if (text[i] === '\n') {
+          el.insertBefore(document.createElement('br'), cursor);
+        } else {
+          el.insertBefore(document.createTextNode(text[i]), cursor);
+        }
+        i++;
+        setTimeout(type, text[i-1] === '.' ? speed * 4 : text[i-1] === ',' ? speed * 2 : speed);
+      } else {
+        resolve();
+      }
+    }
+    type();
+    // Allow skip
+    el._skipResolve = resolve;
+    el._skipI = () => { i = text.length; };
+  });
+}
+
+let inputResolve = null;
+function waitForInput() {
+  return new Promise(resolve => { inputResolve = resolve; });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    const textEl = document.getElementById('cutscene-text');
+    if (textEl._skipI) textEl._skipI();
+    if (inputResolve) { const r = inputResolve; inputResolve = null; r(); }
+  }
+});
+document.getElementById('cutscene-screen').addEventListener('click', () => {
+  const textEl = document.getElementById('cutscene-text');
+  if (textEl._skipI) textEl._skipI();
+  if (inputResolve) { const r = inputResolve; inputResolve = null; r(); }
+});
+
+// ── CAMPAIGN MAP ──
+function showMap() {
+  state.gamePhase = "map";
+  particleMode = 'rain';
+  renderMap();
+  showScreen('map-screen');
+  document.getElementById('hud').classList.add('visible');
+}
+
+function renderMap() {
+  const map = document.getElementById('campaign-map');
+  map.querySelectorAll('.mission-node,.mission-line').forEach(e => e.remove());
+
+  // Draw connection lines first
+  for (let i = 1; i < MISSIONS.length; i++) {
+    const prev = MISSIONS[i - 1], curr = MISSIONS[i];
+    const px = parseFloat(prev.x) / 100, py = parseFloat(prev.y) / 100;
+    const cx = parseFloat(curr.x) / 100, cy = parseFloat(curr.y) / 100;
+    const line = document.createElement('div');
+    line.className = 'mission-line';
+    if (state.completedMissions.has(prev.id) && state.completedMissions.has(curr.id)) {
+      line.classList.add('active-line');
+    }
+    const mapRect = map.getBoundingClientRect();
+    const w = mapRect.width, h = mapRect.height;
+    const x1 = px * w, y1 = py * h, x2 = cx * w, y2 = cy * h;
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    line.style.cssText = `left:${x1}px;top:${y1}px;width:${len}px;transform:rotate(${angle}deg);`;
+    map.appendChild(line);
+  }
+
+  // Draw mission nodes
+  MISSIONS.forEach((m, i) => {
+    const status = state.completedMissions.has(m.id) ? 'completed' :
+      (i === 0 || state.completedMissions.has(i - 1)) ? 'available' : 'locked';
+    const node = document.createElement('div');
+    node.className = `mission-node ${status}`;
+    node.style.left = m.x; node.style.top = m.y;
+    const icon = status === 'completed' ? '✓' : status === 'locked' ? '🔒' : (i + 1);
+    node.innerHTML = `<div class="m-ring"><span class="m-icon">${icon}</span></div><div class="m-label">${m.name}</div>`;
+    if (status !== 'locked') {
+      node.addEventListener('click', () => {
+        playSound('click');
+        showBriefing(m.id);
+      });
+    }
+    map.appendChild(node);
+  });
+}
+
+// ── BRIEFING ──
+function showBriefing(missionId) {
+  const m = MISSIONS[missionId];
+  state.activeMission = missionId;
+  document.getElementById('brief-badge').textContent = m.badge;
+  document.getElementById('brief-title').textContent = m.name;
+  document.getElementById('brief-desc').textContent = m.desc;
+  document.getElementById('brief-objectives').innerHTML = m.objectives.map(o =>
+    `<div class="obj-item"><div class="obj-marker">◆</div>${o}</div>`
+  ).join('');
+  document.getElementById('squad-display').innerHTML = PLAYER_UNITS.map(u =>
+    `<div class="unit-card">
+      <div class="unit-avatar">${u.sprite}</div>
+      <div class="unit-name">${u.name}</div>
+      <div class="unit-role">${u.role}</div>
+      <div class="unit-stats">HP ${Math.round(u.hp)} · ATK ${u.atk}${u.heal ? ' · HEAL ' + u.heal : ''}</div>
+    </div>`
+  ).join('');
+  showScreen('briefing-screen');
+}
+
+// ── MISSION CUTSCENE ──
+async function startMissionCutscene() {
+  playSound('deploy');
+  const m = MISSIONS[state.activeMission];
+  await fadeOut(400);
+  showScreen('cutscene-screen');
+  setCinema(true);
+  particleMode = 'rain';
+  fadeIn(600);
+
+  document.getElementById('cutscene-location').textContent = m.cutscene.location;
+  await typewriterEffect(document.getElementById('cutscene-text'), m.cutscene.text);
+  await waitForInput();
+
+  setCinema(false);
+  await fadeOut(400);
+  startCombat();
+  fadeIn(400);
+}
+
+// ── COMBAT ──
+function startCombat() {
+  const m = MISSIONS[state.activeMission];
+  state.playerUnits = deepClone(PLAYER_UNITS).map(u => { u.moved = false; u.acted = false; return u; });
+  state.enemyUnits = deepClone(m.enemies);
+  state.selectedUnit = null;
+  state.turn = "player";
+  state.gamePhase = "combat";
+  particleMode = 'combat';
+
+  document.getElementById('combat-mission-name').textContent = m.name;
+  document.getElementById('combat-log').innerHTML = '';
+  resizeCombatCanvas();
+  renderCombat();
+  showScreen('combat-screen');
+  addLog(`▸ Mission start: ${m.name}`, 'system');
+  addLog('▸ Select a unit and issue orders.', 'system');
+  updateTurnBadge();
+}
+
+function renderCombat() {
+  const field = document.getElementById('combat-field');
+  field.querySelectorAll('.combatant').forEach(e => e.remove());
+
+  [...state.enemyUnits, ...state.playerUnits].forEach(u => {
+    const isPlayer = state.playerUnits.find(p => p.id === u.id);
+    const el = document.createElement('div');
+    el.className = `combatant ${isPlayer ? 'player-unit' : 'enemy-unit'}${u.hp <= 0 ? ' dead' : ''}${state.selectedUnit === u.id ? ' selected' : ''}`;
+    el.style.cssText = `left:${u.x}%;top:${u.y}%`;
+    el.id = `unit-${u.id}`;
+    const pct = u.hp / u.maxHp * 100;
+    const color = pct > 60 ? 'var(--green)' : pct > 30 ? 'var(--gold)' : 'var(--accent)';
+    el.innerHTML = `
+      <div class="c-body"><span class="c-sprite">${u.sprite}</span></div>
+      <div class="c-name">${u.name}</div>
+      <div class="c-hpbar"><div class="c-hpfill" style="width:${pct}%;background:${color}"></div></div>
+    `;
+    if (isPlayer && u.hp > 0) el.addEventListener('click', () => selectUnit(u.id));
+    else if (!isPlayer && u.hp > 0 && state.turn === 'player') el.addEventListener('click', () => attackTarget(u.id));
+    field.appendChild(el);
+  });
+  updateActionPanel();
+  updateHUD();
+}
+
+function selectUnit(id) {
+  if (state.turn !== 'player') return;
+  playSound('click');
+  state.selectedUnit = id;
+  const u = state.playerUnits.find(p => p.id === id);
+  document.getElementById('ap-info').innerHTML = `<strong>${u.name}</strong> — HP ${Math.round(u.hp)}/${u.maxHp} · ATK ${u.atk}${u.heal ? ' · Heal ' + u.heal : ''}`;
+  renderCombat();
+}
+
+function updateActionPanel() {
+  const u = state.selectedUnit ? state.playerUnits.find(p => p.id === state.selectedUnit) : null;
+  const alive = u && u.hp > 0;
+  document.getElementById('btn-atk').disabled = !alive || u.acted || state.turn !== 'player';
+  document.getElementById('btn-move').disabled = !alive || u.moved || state.turn !== 'player';
+  document.getElementById('btn-heal').disabled = !alive || u.acted || !u.heal || state.turn !== 'player';
+  document.getElementById('btn-endturn').disabled = state.turn !== 'player';
+}
+
+function updateTurnBadge() {
+  const badge = document.getElementById('turn-badge');
+  if (state.turn === 'player') {
+    badge.className = 'turn-badge player-turn';
+    badge.textContent = 'Your Turn';
+  } else {
+    badge.className = 'turn-badge enemy-turn';
+    badge.textContent = 'Enemy Turn';
+  }
+}
+
+function doAttack() {
+  if (!state.selectedUnit) return;
+  const alive = state.enemyUnits.filter(e => e.hp > 0);
+  if (!alive.length) return;
+  const u = state.playerUnits.find(p => p.id === state.selectedUnit);
+  if (u.acted) return;
+  const target = alive[rng(0, alive.length - 1)];
+  const dmg = rng(Math.floor(u.atk * 0.7), Math.ceil(u.atk * 1.3));
+  performAttack(u, target, dmg, false);
+}
+
+function attackTarget(enemyId) {
+  if (!state.selectedUnit || state.turn !== 'player') return;
+  const u = state.playerUnits.find(p => p.id === state.selectedUnit);
+  if (!u || u.acted) return;
+  const target = state.enemyUnits.find(e => e.id === enemyId);
+  if (!target || target.hp <= 0) return;
+  const dmg = rng(Math.floor(u.atk * 0.7), Math.ceil(u.atk * 1.3));
+  performAttack(u, target, dmg, false);
+}
+
+function performAttack(attacker, target, dmg, isEnemy) {
+  playSound('gunshot');
+  dealDamage(target, dmg);
+  attacker.acted = true;
+
+  // Attack line effect
+  const field = document.getElementById('combat-field');
+  const aEl = document.getElementById(`unit-${attacker.id}`);
+  const tEl = document.getElementById(`unit-${target.id}`);
+  if (aEl && tEl && field) {
+    const fRect = field.getBoundingClientRect();
+    const aRect = aEl.getBoundingClientRect();
+    const tRect = tEl.getBoundingClientRect();
+    combatEffects.push(new AttackLine(
+      aRect.left - fRect.left + aRect.width/2,
+      aRect.top - fRect.top + aRect.height/2,
+      tRect.left - fRect.left + tRect.width/2,
+      tRect.top - fRect.top + tRect.height/2,
+      isEnemy ? '#ff3b30' : '#34c759'
+    ));
+  }
+
+  addLog(`${attacker.name} attacks ${target.name} for ${dmg} damage!`, isEnemy ? 'enemy-action' : 'player-action');
+
+  if (target.hp <= 0) {
+    playSound('explosion');
+    screenShake();
+    // Explosion particles at target position
+    if (tEl && field) {
+      const fRect = field.getBoundingClientRect();
+      const tRect = tEl.getBoundingClientRect();
+      spawnExplosion(
+        tRect.left - fRect.left + tRect.width / 2 + fRect.left,
+        tRect.top - fRect.top + tRect.height / 2 + fRect.top,
+        25
+      );
+    }
+    addLog(`${target.name} has been eliminated!`, 'system');
+  } else {
+    screenFlash(60);
+  }
+
+  renderCombat();
+  setTimeout(checkCombatEnd, 400);
+}
+
+function doMove() {
+  if (!state.selectedUnit) return;
+  const u = state.playerUnits.find(p => p.id === state.selectedUnit);
+  if (u.moved) return;
+  playSound('click');
+  u.x = Math.max(5, Math.min(50, u.x + rng(-8, 8)));
+  u.y = Math.max(45, Math.min(85, u.y + rng(-5, 5)));
+  u.moved = true;
+  addLog(`${u.name} repositioned.`, 'player-action');
+  renderCombat();
+}
+
+function doHeal() {
+  if (!state.selectedUnit) return;
+  const u = state.playerUnits.find(p => p.id === state.selectedUnit);
+  if (u.acted || !u.heal) return;
+  const allies = state.playerUnits.filter(p => p.hp > 0 && p.hp < p.maxHp);
+  if (!allies.length) { addLog('All allies are at full HP.', 'system'); return; }
+  playSound('heal');
+  const target = allies.sort((a, b) => a.hp - b.hp)[0];
+  const amount = Math.min(u.heal, target.maxHp - target.hp);
+  target.hp += amount;
+  u.acted = true;
+  addLog(`${u.name} heals ${target.name} for ${amount} HP!`, 'player-action');
+  showPopup(`unit-${target.id}`, `+${amount}`, 'heal-popup');
+  renderCombat();
+}
+
+function endPlayerTurn() {
+  if (state.turn !== 'player') return;
+  playSound('click');
+  state.playerUnits.forEach(u => { u.moved = false; u.acted = false; });
+  state.selectedUnit = null;
+  state.turn = 'enemy';
+  updateTurnBadge();
+  addLog('▸ Enemy turn...', 'system');
+  renderCombat();
+  setTimeout(runEnemyTurn, 700);
+}
+
+function runEnemyTurn() {
+  const alive = state.enemyUnits.filter(e => e.hp > 0);
+  const playerAlive = state.playerUnits.filter(p => p.hp > 0);
+  if (!alive.length || !playerAlive.length) { checkCombatEnd(); return; }
+  let i = 0;
+  function nextEnemy() {
+    if (i >= alive.length) {
+      state.turn = 'player';
+      updateTurnBadge();
+      addLog('▸ Your turn.', 'system');
+      renderCombat();
+      checkCombatEnd();
+      return;
+    }
+    const enemy = alive[i++];
+    const target = playerAlive[rng(0, playerAlive.length - 1)];
+    const dmg = rng(Math.floor(enemy.atk * 0.6), Math.ceil(enemy.atk * 1.2));
+    performAttack(enemy, target, dmg, true);
+    setTimeout(nextEnemy, 600);
+  }
+  nextEnemy();
+}
+
+function dealDamage(unit, dmg) {
+  unit.hp = Math.max(0, unit.hp - dmg);
+  const el = document.getElementById(`unit-${unit.id}`);
+  if (el) {
+    el.classList.add('hit-flash');
+    setTimeout(() => el.classList.remove('hit-flash'), 350);
+    showPopup(`unit-${unit.id}`, `-${dmg}`, 'dmg-popup');
+  }
+}
+
+function showPopup(unitId, text, className) {
+  const el = document.getElementById(unitId);
+  if (!el) return;
+  const field = document.getElementById('combat-field');
+  const rect = el.getBoundingClientRect();
+  const fRect = field.getBoundingClientRect();
+  const pop = document.createElement('div');
+  pop.className = className;
+  pop.style.cssText = `left:${rect.left - fRect.left + rect.width/2 - 10}px;top:${rect.top - fRect.top - 8}px;`;
+  pop.textContent = text;
+  if (className === 'dmg-popup') pop.style.color = '#ff3b30';
+  field.appendChild(pop);
+  setTimeout(() => pop.remove(), 1000);
+}
+
+function checkCombatEnd() {
+  const enemyAlive = state.enemyUnits.filter(e => e.hp > 0);
+  const playerAlive = state.playerUnits.filter(p => p.hp > 0);
+  if (!enemyAlive.length) showResult(true);
+  else if (!playerAlive.length) showResult(false);
+}
+
+async function showResult(victory) {
+  const m = MISSIONS[state.activeMission];
+  await fadeOut(300);
+  particleMode = 'result';
+
+  if (victory) {
+    playSound('victory');
+    state.completedMissions.add(state.activeMission);
+    state.medals += m.reward;
+    PLAYER_UNITS.forEach(u => {
+      const alive = state.playerUnits.find(p => p.id === u.id);
+      if (alive) u.hp = Math.min(u.maxHp, alive.hp + 15);
+    });
+    state.playerHp = Math.round(
+      state.playerUnits.filter(p => p.hp > 0).reduce((s, u) => s + u.hp / u.maxHp, 0) /
+      Math.max(1, state.playerUnits.filter(p => p.hp > 0).length) * 100
+    );
+    document.getElementById('result-icon').textContent = '🏆';
+    document.getElementById('result-title').textContent = 'Victory';
+    document.getElementById('result-title').className = 'result-title victory';
+    document.getElementById('result-sub').textContent = `${m.name} secured. Your forces push forward.`;
+    document.getElementById('reward-row').innerHTML =
+      `<div class="reward-pill medals">+${m.reward} Medals</div>` +
+      `<div class="reward-pill progress">${state.completedMissions.size} / 5 Missions</div>`;
+  } else {
+    playSound('defeat');
+    document.getElementById('result-icon').textContent = '💀';
+    document.getElementById('result-title').textContent = 'Defeat';
+    document.getElementById('result-title').className = 'result-title defeat';
+    document.getElementById('result-sub').textContent = 'Your squad was wiped out. Regroup and try again.';
+    document.getElementById('reward-row').innerHTML = '';
+    PLAYER_UNITS.forEach(u => { u.hp = u.maxHp; });
+  }
+
+  updateHUD();
+  showScreen('result-screen');
+  fadeIn(400);
+}
+
+async function afterResult() {
+  playSound('click');
+  // Check if campaign complete
+  if (state.completedMissions.size >= MISSIONS.length) {
+    await fadeOut(400);
+    showCampaignComplete();
+    fadeIn(600);
+  } else {
+    await fadeOut(400);
+    showMap();
+    fadeIn(400);
+  }
+}
+
+function showCampaignComplete() {
+  particleMode = 'result';
+  document.getElementById('final-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-val">${state.medals}</div><div class="stat-label">Total Medals</div></div>
+    <div class="stat-box"><div class="stat-val">5</div><div class="stat-label">Missions Won</div></div>
+    <div class="stat-box"><div class="stat-val">${state.playerHp}%</div><div class="stat-label">Squad Health</div></div>
+  `;
+  showScreen('complete-screen');
+  playSound('victory');
+  setTimeout(() => playSound('victory'), 500);
+}
+
+function restartGame() {
+  playSound('click');
+  state.completedMissions = new Set();
+  state.medals = 0;
+  state.playerHp = 100;
+  PLAYER_UNITS.forEach(u => { u.hp = u.maxHp; });
+  updateHUD();
+  showMap();
+}
+
+function updateHUD() {
+  const hp = state.playerHp;
+  const bar = document.getElementById('hud-hp');
+  bar.style.width = hp + '%';
+  bar.style.background = hp > 60 ? 'var(--green)' : hp > 30 ? 'var(--gold)' : 'var(--accent)';
+  document.getElementById('hud-hp-val').textContent = hp;
+  document.getElementById('hud-medals').textContent = state.medals;
+  document.getElementById('hud-progress').textContent = `${state.completedMissions.size} / 5`;
+}
+
+function addLog(msg, type = '') {
+  const log = document.getElementById('combat-log');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${type}`;
+  entry.textContent = msg;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ── INITIALIZE ──
+updateHUD();
+runBootSequence();
+</script>
+</body>
+</html>
